@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestionnaire de tâches — Python & HTML/CSS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>Mes tâches</h1>
+      <p id="compteur" class="compteur">0 tâche restante</p>
+    </header>
+
+    <form id="form-tache" class="form-tache">
+      <label for="input-tache" class="sr-only">Nouvelle tâche</label>
+      <input
+        type="text"
+        id="input-tache"
+        placeholder="Ajouter une nouvelle tâche..."
+        autocomplete="off"
+        required
+      />
+      <button type="submit">Ajouter</button>
+    </form>
+
+    <ul id="liste-taches" class="liste-taches"></ul>
+  </main>
+
+  <script>
+    const form = document.getElementById("form-tache");
+    const input = document.getElementById("input-tache");
+    const liste = document.getElementById("liste-taches");
+    const compteur = document.getElementById("compteur");
+
+    let taches = [];
+
+    function mettreAJourCompteur() {
+      const restantes = taches.filter((t) => !t.terminee).length;
+      compteur.textContent =
+        restantes <= 1
+          ? `${restantes} tâche restante`
+          : `${restantes} tâches restantes`;
+    }
+
+    function afficherTaches() {
+      liste.innerHTML = "";
+
+      if (taches.length === 0) {
+        liste.innerHTML = '<li class="vide">Aucune tâche pour le moment.</li>';
+        mettreAJourCompteur();
+        return;
+      }
+
+      taches.forEach((tache, index) => {
+        const numero = index + 1;
+        const li = document.createElement("li");
+        li.className = `tache-item ${tache.terminee ? "terminee" : ""}`;
+
+        const label = document.createElement("label");
+        label.className = "tache-label";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = tache.terminee;
+        checkbox.addEventListener("change", async () => {
+          const res = await fetch(`/api/taches/${numero}`, {
+            method: "PATCH",
+          });
+          if (res.ok) {
+            await chargerEtAfficher();
+          }
+        });
+
+        const span = document.createElement("span");
+        span.className = "tache-titre";
+        span.textContent = tache.titre;
+
+        const btnSupprimer = document.createElement("button");
+        btnSupprimer.type = "button";
+        btnSupprimer.className = "btn-supprimer";
+        btnSupprimer.setAttribute("aria-label", `Supprimer ${tache.titre}`);
+        btnSupprimer.textContent = "Supprimer";
+        btnSupprimer.addEventListener("click", async () => {
+          const res = await fetch(`/api/taches/${numero}`, {
+            method: "DELETE",
+          });
+          if (res.ok) {
+            await chargerEtAfficher();
+          }
+        });
+
+        label.appendChild(checkbox);
+        label.appendChild(span);
+        li.appendChild(label);
+        li.appendChild(btnSupprimer);
+        liste.appendChild(li);
+      });
+
+      mettreAJourCompteur();
+    }
+
+    async function chargerEtAfficher() {
+      const res = await fetch("/api/taches");
+      taches = await res.json();
+      afficherTaches();
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const titre = input.value.trim();
+      if (!titre) return;
+
+      const res = await fetch("/api/taches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ titre }),
+      });
+
+      if (res.ok) {
+        input.value = "";
+        input.focus();
+        await chargerEtAfficher();
+      }
+    });
+
+    chargerEtAfficher();
+  </script>
+</body>
+</html>
